@@ -1,4 +1,3 @@
-
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { loadMcpTools } from "@langchain/mcp-adapters";
@@ -38,61 +37,45 @@ export async function connectMcpServers() {
     await filesystemClient.connect(filesystemTransport);
     console.log("Connected to Filesystem MCP server!");
 
-
     // 3. Connect to Code Execution MCP server
-const codeExecutionTransport = new StdioClientTransport({
-  command: "node",
-  args: ["./code-execution-mcp-server/dist/index.js"],
-});
+    const codeExecutionTransport = new StdioClientTransport({
+      command: "node",
+      args: ["./code-execution-mcp-server/dist/index.js"],
+    });
 
-await codeExecutionClient.connect(codeExecutionTransport);
+    await codeExecutionClient.connect(codeExecutionTransport);
 
-console.log("Connected to Code Execution MCP server!");
+    console.log("Connected to Code Execution MCP server!");
 
-    // Discover tools from both servers
-    const githubTools = await loadMcpTools(
-      "github",
-      githubClient
-    );
+    // Discover tools from all servers
+    const githubTools = await loadMcpTools("github", githubClient);
 
-    const filesystemTools = await loadMcpTools(
-      "filesystem",
-      filesystemClient
-    );
-    
+    const filesystemTools = await loadMcpTools("filesystem", filesystemClient);
+
     const codeExecutionTools = await loadMcpTools(
-    "code-execution",
-    codeExecutionClient
+      "code-execution",
+      codeExecutionClient,
     );
 
-    //  Combine all MCP tools
-    const mcpTools = [
-      ...githubTools,
-      ...filesystemTools,
-      ...codeExecutionTools,
-    ];
+    // Group tools by their MCP server
+    const mcpTools = {
+      github: githubTools,
+      filesystem: filesystemTools,
+      codeExecution: codeExecutionTools,
+    };
+    
 
-    console.log("\nAll MCP tools:");
-
-    for (const tool of mcpTools) {
-      console.log(`- ${tool.name}`);
-    }
 
     return {
-      clients: [
-  githubClient,
-  filesystemClient,
-  codeExecutionClient,
-],
+      clients: [githubClient, filesystemClient, codeExecutionClient],
       mcpTools,
     };
-
   } catch (error) {
     await Promise.allSettled([
-  githubClient.close(),
-  filesystemClient.close(),
-  codeExecutionClient.close(),
-]);
+      githubClient.close(),
+      filesystemClient.close(),
+      codeExecutionClient.close(),
+    ]);
 
     throw error;
   }
